@@ -11,12 +11,21 @@ services:
         required: false
     environment:
       TELEGRAM_API_BASE_URL: http://telegram-bot-api:8081
+      POT_BASE_URL: ${POT_BASE_URL:-http://pot-provider:4416}
     volumes:
       - mira-data:/data
       # Optional YouTube cookies (burner account export):
       # - ./cookies.txt:/cookies.txt:ro
     depends_on:
       - telegram-bot-api
+      - pot-provider
+
+  # PO token provider: mints YouTube proof-of-origin tokens so yt-dlp works
+  # from flagged server IPs without login cookies. Internal only, no ports.
+  pot-provider:
+    build: ./pot
+    restart: unless-stopped
+    init: true
 
   telegram-bot-api:
     image: aiogram/telegram-bot-api:latest

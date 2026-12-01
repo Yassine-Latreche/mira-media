@@ -136,6 +136,30 @@ def test_network_opts(tmp_path):
     }
 
 
+def test_extractor_args_support_hyphenated_namespaces(tmp_path):
+    settings = _settings(
+        tmp_path,
+        YTDLP_EXTRACTOR_ARGS="youtubepot-bgutilhttp:base_url=http://pot:4416",
+    )
+
+    assert build_ydl_opts(_job(tmp_path), settings)["extractor_args"] == {
+        "youtubepot-bgutilhttp": {"base_url": ["http://pot:4416"]}
+    }
+
+
+def test_pot_base_url_is_merged_with_player_args(tmp_path):
+    settings = _settings(
+        tmp_path,
+        POT_BASE_URL="http://pot:4416/",
+        YTDLP_EXTRACTOR_ARGS="player_client=android",
+    )
+
+    assert build_ydl_opts(_job(tmp_path), settings)["extractor_args"] == {
+        "youtube": {"player_client": ["android"]},
+        "youtubepot-bgutilhttp": {"base_url": ["http://pot:4416"]},
+    }
+
+
 def test_common_opts(tmp_path):
     opts = build_ydl_opts(_job(tmp_path), _settings(tmp_path))
 

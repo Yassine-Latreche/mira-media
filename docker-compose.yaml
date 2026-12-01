@@ -9,10 +9,21 @@ services:
     env_file:
       - path: .env
         required: false
+    environment:
+      POT_BASE_URL: ${POT_BASE_URL:-http://pot-provider:4416}
     volumes:
       - mira-data:/data
       # Optional YouTube cookies (burner account export):
       # - ./cookies.txt:/cookies.txt:ro
+    depends_on:
+      - pot-provider
+
+  # PO token provider: mints YouTube proof-of-origin tokens so yt-dlp works
+  # from flagged server IPs without login cookies. Internal only, no ports.
+  pot-provider:
+    build: ./pot
+    restart: unless-stopped
+    init: true
 
 volumes:
   mira-data:

@@ -51,6 +51,9 @@ See `.env.example` for every variable. The important ones:
   can rotate individually. 5 wrong tries in 10 minutes = 15-minute lockout.
 - `MAX_UPLOAD_MB` — 50 on the cloud API, 2000 with the local Bot API sidecar.
 - `RETENTION_HOURS` — temp files older than this are deleted hourly (24 default).
+- `POT_BASE_URL` — PO token provider sidecar (set automatically in compose).
+  Lets yt-dlp mint YouTube proof-of-origin tokens itself so downloads work
+  from flagged server IPs without login cookies.
 - `COOKIES_FILE` — path to a `cookies.txt` (Netscape format) exported from a
   burner account. YouTube often demands this from server IPs; without it
   expect "I couldn't read that link" errors. On Coolify, set

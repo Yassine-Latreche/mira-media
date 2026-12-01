@@ -81,7 +81,7 @@ def _parse_extractor_args(raw: str) -> dict:
             continue
         name = "youtube"
         argstr = chunk
-        match = re.match(r"^([A-Za-z0-9_]+):(.*)$", chunk)
+        match = re.match(r"^([A-Za-z0-9_-]+):(.*)$", chunk)
         if match and "=" in match.group(2):
             name, argstr = match.group(1), match.group(2)
         parsed: dict[str, list[str]] = {}
@@ -93,6 +93,16 @@ def _parse_extractor_args(raw: str) -> dict:
         if parsed:
             result.setdefault(name, {}).update(parsed)
     return result
+
+
+def extractor_args_for(settings: Settings) -> dict:
+    """User extractor args plus the PO token provider, if configured."""
+    args = _parse_extractor_args(settings.extractor_args) if settings.extractor_args else {}
+    if settings.pot_base_url:
+        args.setdefault("youtubepot-bgutilhttp", {})["base_url"] = [
+            settings.pot_base_url
+        ]
+    return args
 
 
 def build_ydl_opts(
@@ -123,10 +133,9 @@ def build_ydl_opts(
         opts["merge_output_format"] = "mp4"
     if cookies:
         opts["cookiefile"] = str(cookies)
-    if settings.extractor_args:
-        parsed = _parse_extractor_args(settings.extractor_args)
-        if parsed:
-            opts["extractor_args"] = parsed
+    extractor_args = extractor_args_for(settings)
+    if extractor_args:
+        opts["extractor_args"] = extractor_args
     return opts
 
 
@@ -206,10 +215,9 @@ class DownloadManager:
         }
         if self._cookies:
             opts["cookiefile"] = str(self._cookies)
-        if self._settings.extractor_args:
-            parsed = _parse_extractor_args(self._settings.extractor_args)
-            if parsed:
-                opts["extractor_args"] = parsed
+        extractor_args = extractor_args_for(self._settings)
+        if extractor_args:
+            opts["extractor_args"] = extractor_args
         try:
             with yt_dlp.YoutubeDL(opts) as ydl:
                 return ydl.extract_info(url, download=False) or {}

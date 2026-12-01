@@ -79,6 +79,7 @@ class Settings:
     allow_any_site: bool
     cookies_file: Path | None
     cookies_b64: str | None
+    pot_base_url: str | None
     telegram_api_base_url: str | None
     extractor_args: str | None
 
@@ -110,6 +111,7 @@ class Settings:
             cookies_b64=env.get("YOUTUBE_COOKIES_B64", "").strip() or None,
             telegram_api_base_url=api_base,
             extractor_args=env.get("YTDLP_EXTRACTOR_ARGS", "").strip() or None,
+            pot_base_url=env.get("POT_BASE_URL", "").strip().rstrip("/") or None,
         )
 
     def is_admin(self, user_id: int) -> bool:
