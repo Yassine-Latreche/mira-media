@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from app.config import Settings
+from app.config import Settings, resolve_cookies_file
 
 
 BASE = {
@@ -65,6 +65,53 @@ def test_bad_admin_id_fails():
 def test_bad_number_fails():
     with pytest.raises(ValueError, match="MAX_UPLOAD_MB"):
         Settings.from_env({**BASE, "MAX_UPLOAD_MB": "lots"})
+
+
+def test_no_cookies_by_default(tmp_path):
+    settings = Settings.from_env({**BASE, "DATA_DIR": str(tmp_path)})
+
+    assert settings.cookies_b64 is None
+    assert resolve_cookies_file(settings) is None
+
+
+def test_cookies_file_passthrough(tmp_path):
+    cookies = tmp_path / "cookies.txt"
+    cookies.write_text("# Netscape HTTP Cookie File\n")
+    settings = Settings.from_env(
+        {**BASE, "DATA_DIR": str(tmp_path), "COOKIES_FILE": str(cookies)}
+    )
+
+    assert resolve_cookies_file(settings) == cookies
+
+
+def test_cookies_b64_is_materialized(tmp_path):
+    import base64
+    import os
+    import stat
+
+    content = b"# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tabc\n"
+    settings = Settings.from_env(
+        {
+            **BASE,
+            "DATA_DIR": str(tmp_path / "data"),
+            "YOUTUBE_COOKIES_B64": base64.b64encode(content).decode(),
+        }
+    )
+
+    path = resolve_cookies_file(settings)
+
+    assert path == tmp_path / "data" / "cookies.txt"
+    assert path.read_bytes() == content
+    assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
+
+
+def test_bad_cookies_b64_fails(tmp_path):
+    settings = Settings.from_env(
+        {**BASE, "DATA_DIR": str(tmp_path), "YOUTUBE_COOKIES_B64": "!!!not-base64!!!"}
+    )
+
+    with pytest.raises(ValueError, match="base64"):
+        resolve_cookies_file(settings)
 
 
 def test_paths_and_flags_are_parsed(tmp_path):

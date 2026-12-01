@@ -53,7 +53,9 @@ See `.env.example` for every variable. The important ones:
 - `RETENTION_HOURS` — temp files older than this are deleted hourly (24 default).
 - `COOKIES_FILE` — path to a `cookies.txt` (Netscape format) exported from a
   burner account. YouTube often demands this from server IPs; without it
-  expect "I couldn't read that link" errors.
+  expect "I couldn't read that link" errors. On Coolify, set
+  `YOUTUBE_COOKIES_B64` instead (the base64 of the file, single line) — the
+  bot writes it to `/data/cookies.txt` (mode 600) at startup.
 
 ## Coolify
 

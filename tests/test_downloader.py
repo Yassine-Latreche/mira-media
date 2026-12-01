@@ -145,6 +145,16 @@ def test_common_opts(tmp_path):
     assert "extractor_args" not in opts
 
 
+def test_explicit_cookies_override_wins(tmp_path):
+    override = tmp_path / "override.txt"
+    override.write_text("# cookies\n")
+    settings = _settings(tmp_path, COOKIES_FILE=str(tmp_path / "other.txt"))
+
+    opts = build_ydl_opts(_job(tmp_path), settings, override)
+
+    assert opts["cookiefile"] == str(override)
+
+
 def test_find_output_file_prefers_ext(tmp_path):
     target = tmp_path / "job"
     target.mkdir()

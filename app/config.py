@@ -78,6 +78,7 @@ class Settings:
     max_concurrent_downloads: int
     allow_any_site: bool
     cookies_file: Path | None
+    cookies_b64: str | None
     telegram_api_base_url: str | None
     extractor_args: str | None
 
@@ -106,9 +107,32 @@ class Settings:
             max_concurrent_downloads=_int(env, "MAX_CONCURRENT_DOWNLOADS", 2),
             allow_any_site=_bool(env, "ALLOW_ANY_SITE"),
             cookies_file=Path(cookies_raw) if cookies_raw else None,
+            cookies_b64=env.get("YOUTUBE_COOKIES_B64", "").strip() or None,
             telegram_api_base_url=api_base,
             extractor_args=env.get("YTDLP_EXTRACTOR_ARGS", "").strip() or None,
         )
 
     def is_admin(self, user_id: int) -> bool:
         return user_id in self.admin_ids
+
+
+def resolve_cookies_file(settings: Settings) -> Path | None:
+    """Materialize base64 cookies (Coolify env) into a 0600 file.
+
+    Returns the cookies file to use, or None when no cookies are configured.
+    """
+    import base64
+    import binascii
+    import os
+
+    if not settings.cookies_b64:
+        return settings.cookies_file
+    try:
+        raw = base64.b64decode(settings.cookies_b64.strip())
+    except (ValueError, binascii.Error) as exc:
+        raise ValueError("YOUTUBE_COOKIES_B64 is not valid base64") from exc
+    path = settings.data_dir / "cookies.txt"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(raw)
+    os.chmod(path, 0o600)
+    return path

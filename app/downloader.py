@@ -15,7 +15,7 @@ from pathlib import Path
 
 import yt_dlp
 
-from app.config import Settings
+from app.config import Settings, resolve_cookies_file
 from app.db import Database
 
 
@@ -95,8 +95,11 @@ def _parse_extractor_args(raw: str) -> dict:
     return result
 
 
-def build_ydl_opts(job: Job, settings: Settings) -> dict:
+def build_ydl_opts(
+    job: Job, settings: Settings, cookies_file: str | Path | None = None
+) -> dict:
     filename = f"{_safe_title(job.title, job.job_id)}.%(ext)s"
+    cookies = cookies_file if cookies_file is not None else settings.cookies_file
     opts: dict = {
         "format": job.format_id,
         "outtmpl": str(job.dir / filename),
@@ -118,8 +121,8 @@ def build_ydl_opts(job: Job, settings: Settings) -> dict:
         ]
     else:
         opts["merge_output_format"] = "mp4"
-    if settings.cookies_file:
-        opts["cookiefile"] = str(settings.cookies_file)
+    if cookies:
+        opts["cookiefile"] = str(cookies)
     if settings.extractor_args:
         parsed = _parse_extractor_args(settings.extractor_args)
         if parsed:
@@ -155,6 +158,7 @@ class DownloadManager:
     def __init__(self, settings: Settings, db: Database) -> None:
         self._settings = settings
         self._db = db
+        self._cookies = resolve_cookies_file(settings)
         self._sem = asyncio.Semaphore(settings.max_concurrent_downloads)
         self.progress: dict[str, dict] = {}
         self._cancelled: set[str] = set()
@@ -200,8 +204,8 @@ class DownloadManager:
             "no_warnings": True,
             "socket_timeout": 30,
         }
-        if self._settings.cookies_file:
-            opts["cookiefile"] = str(self._settings.cookies_file)
+        if self._cookies:
+            opts["cookiefile"] = str(self._cookies)
         if self._settings.extractor_args:
             parsed = _parse_extractor_args(self._settings.extractor_args)
             if parsed:
@@ -222,7 +226,7 @@ class DownloadManager:
                 raise asyncio.CancelledError(f"job {job.job_id} cancelled")
             job.dir.mkdir(parents=True, exist_ok=True)
             await self._db.add_job(job.job_id, job.user_id, job.url, job.kind)
-            opts = build_ydl_opts(job, self._settings)
+            opts = build_ydl_opts(job, self._settings, self._cookies)
             opts["progress_hooks"] = [self._make_hook(job.job_id)]
             async with self._sem:
                 if job.job_id in self._cancelled:
