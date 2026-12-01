@@ -29,6 +29,73 @@ def build_bot(settings: Settings) -> Bot:
     return Bot(token=settings.bot_token)
 
 
+async def _egress_trace(proxy: str) -> str:
+    """Return Cloudflare's trace through the proxy, or an error string."""
+    proc = await asyncio.create_subprocess_exec(
+        "curl",
+        "-sS",
+        "--max-time",
+        "20",
+        "--proxy",
+        proxy,
+        "https://www.cloudflare.com/cdn-cgi/trace",
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    out, err = await proc.communicate()
+    if proc.returncode != 0:
+        raise RuntimeError(err.decode(errors="replace").strip() or "curl failed")
+    fields = {}
+    for line in out.decode(errors="replace").splitlines():
+        key, sep, value = line.partition("=")
+        if sep and key in {"ip", "warp", "loc", "colo"}:
+            fields[key] = value
+    return ", ".join(f"{k}={v}" for k, v in fields.items()) or "empty trace"
+
+
+def _proxy_label(proxy: str | None) -> str:
+    if not proxy:
+        return "direct"
+    try:
+        from urllib.parse import urlsplit
+
+        parts = urlsplit(proxy)
+        host = parts.hostname or "?"
+        port = f":{parts.port}" if parts.port else ""
+        creds = "***@" if parts.username or parts.password else ""
+        return f"{parts.scheme}://{creds}{host}{port}"
+    except ValueError:
+        return "configured"
+
+
+async def _diagnostics(ctx: Context) -> None:
+    """Log egress identity and an optional probe so the deployment is debuggable."""
+    proxy = ctx.settings.ytdlp_proxy
+    log.info("egress proxy: %s", _proxy_label(proxy))
+    if proxy:
+        try:
+            log.info("egress trace: %s", await _egress_trace(proxy))
+        except Exception as exc:  # noqa: BLE001 - diagnostics only
+            log.warning("egress trace FAILED: %s", exc)
+    url = ctx.settings.selftest_url
+    if not url:
+        return
+    await asyncio.sleep(3)
+    try:
+        info = await ctx.manager.probe(url)
+        log.info(
+            "selftest OK: %s (proxy=%s)",
+            info.get("title"),
+            _proxy_label(proxy),
+        )
+    except Exception as exc:  # noqa: BLE001 - diagnostics must not crash startup
+        log.warning(
+            "selftest FAILED (proxy=%s): %s",
+            _proxy_label(proxy),
+            exc,
+        )
+
+
 async def _cleanup_loop(ctx: Context) -> None:
     while True:
         await asyncio.sleep(3600)
@@ -89,8 +156,7 @@ async def main() -> None:
 
     dispatcher = Dispatcher()
     dispatcher.include_router(build_router(ctx))
-    if settings.selftest_url:
-        asyncio.create_task(_selftest(ctx))
+    asyncio.create_task(_diagnostics(ctx))
     cleanup_task = asyncio.create_task(_cleanup_loop(ctx))
     try:
         await dispatcher.start_polling(bot)
