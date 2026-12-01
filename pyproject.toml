@@ -1,0 +1,16 @@
+[project]
+name = "mira-media-bot"
+version = "1.0.0"
+description = "Private Telegram media bot"
+requires-python = ">=3.12"
+dependencies = [
+    "aiogram>=3.34,<4",
+    "aiosqlite>=0.21",
+    "yt-dlp[default]>=2026.11.23",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

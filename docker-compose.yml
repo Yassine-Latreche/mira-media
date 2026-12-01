@@ -1,0 +1,17 @@
+# Mira — cloud Bot API mode (50 MB uploads, token only).
+# For 2 GB uploads use docker-compose.local.yml instead.
+services:
+  mira-bot:
+    build: .
+    image: mira-media:1.0
+    container_name: mira-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - mira-data:/data
+      # Optional YouTube cookies (burner account export):
+      # - ./cookies.txt:/cookies.txt:ro
+
+volumes:
+  mira-data:

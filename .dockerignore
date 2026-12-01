@@ -1,0 +1,13 @@
+.venv
+.git
+.gitignore
+__pycache__
+.pytest_cache
+.venv
+.env
+.creds
+cookies.txt
+data
+docs
+tests
+.DS_Store

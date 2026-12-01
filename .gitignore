@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+.creds
+cookies.txt
+data/
+*.db
+*.db-journal
+.DS_Store
