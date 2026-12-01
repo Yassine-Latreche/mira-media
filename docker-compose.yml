@@ -7,7 +7,8 @@ services:
     container_name: mira-bot
     restart: unless-stopped
     env_file:
-      - .env
+      - path: .env
+        required: false
     volumes:
       - mira-data:/data
       # Optional YouTube cookies (burner account export):
