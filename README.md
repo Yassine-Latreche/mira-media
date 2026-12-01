@@ -57,7 +57,7 @@ See `.env.example` for every variable. The important ones:
 
 ## Coolify
 
-Deploy `docker-compose.yml` (or the `.local` variant) as a Docker Compose
+Deploy `docker-compose.yaml` (or the `.local` variant) as a Docker Compose
 service. No public port is needed — the bot uses long polling. Mount a
 persistent volume at `/data` and set the secrets from `.env.example` in the
 Coolify UI.
