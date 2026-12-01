@@ -28,6 +28,8 @@ from app.formats import (
     AudioTrack,
     VideoOption,
     audio_tracks,
+    estimate_audio_size,
+    estimate_size,
     format_selector,
     human_size,
     video_options,
@@ -339,11 +341,14 @@ async def _handle_link(
         chat_id=message.chat.id,
         message_id=status.message_id,
     )
+    cap = ctx.settings.max_upload_mb * 1024 * 1024
+    audio_size = estimate_audio_size(duration, 192)
+    compact_audio = bool(audio_size and audio_size > cap * 0.95)
     await status.edit_text(
         texts.CHOOSE_FORMAT.format(
             title=title[:200], duration=texts.format_duration(duration)
         ),
-        reply_markup=media_keyboard(pid, len(tracks)),
+        reply_markup=media_keyboard(pid, len(tracks), compact_audio=compact_audio),
     )
 
 
@@ -364,11 +369,26 @@ async def _handle_choice(
             return
         await message.edit_text(
             f"“{entry.title[:200]}”\n{texts.CHOOSE_RESOLUTION}",
-            reply_markup=resolution_keyboard(pid, entry.options, entry.duration),
+            reply_markup=resolution_keyboard(
+                pid,
+                entry.options,
+                entry.duration,
+                max_bytes=ctx.settings.max_upload_mb * 1024 * 1024,
+            ),
         )
         return
 
     if action == "media" and value == "a":
+        cap = ctx.settings.max_upload_mb * 1024 * 1024
+        estimate = estimate_audio_size(entry.duration, 192)
+        if estimate and estimate > cap:
+            await callback.answer(
+                f"Audio at 192 kbps is ~{human_size(estimate)}, over the "
+                f"{ctx.settings.max_upload_mb} MB limit. Pick Audio (small) "
+                "instead.",
+                show_alert=True,
+            )
+            return
         if len(entry.tracks) > 1:
             await message.edit_text(
                 texts.CHOOSE_TRACK,
@@ -377,6 +397,23 @@ async def _handle_choice(
             return
         audio_id = entry.tracks[0].format_id if entry.tracks else "bestaudio/best"
         await _launch(ctx, message, pid, entry, "audio", audio_id, "mp3")
+        return
+
+    if action == "media" and value == "as":
+        cap = ctx.settings.max_upload_mb * 1024 * 1024
+        estimate = estimate_audio_size(entry.duration, 64)
+        if estimate and estimate > cap:
+            await callback.answer(
+                f"Even the compact audio is ~{human_size(estimate)}, over the "
+                f"{ctx.settings.max_upload_mb} MB limit. This one needs the "
+                "2 GB local Bot API mode.",
+                show_alert=True,
+            )
+            return
+        audio_id = entry.tracks[0].format_id if entry.tracks else "bestaudio/best"
+        await _launch(
+            ctx, message, pid, entry, "audio", audio_id, "mp3", audio_quality="64"
+        )
         return
 
     if action == "resolution":
@@ -388,6 +425,17 @@ async def _handle_choice(
         option = next((o for o in entry.options if o.height == height), None)
         if option is None:
             await callback.answer(texts.EXPIRED, show_alert=True)
+            return
+        cap = ctx.settings.max_upload_mb * 1024 * 1024
+        video_size = estimate_size(option, entry.duration) or 0
+        audio_size = estimate_audio_size(entry.duration, 128) or 0
+        if video_size + audio_size > cap:
+            await callback.answer(
+                f"That resolution is ~{human_size(video_size + audio_size)}, "
+                f"over the {ctx.settings.max_upload_mb} MB limit. Pick a lower "
+                "resolution or Audio (small).",
+                show_alert=True,
+            )
             return
         audio_id = entry.tracks[0].format_id if entry.tracks else "bestaudio"
         await _launch(
@@ -413,6 +461,7 @@ async def _launch(
     kind: str,
     format_id: str,
     ext: str,
+    audio_quality: str = "192",
 ) -> None:
     job: Job = new_job(
         user_id=entry.user_id,
@@ -422,6 +471,7 @@ async def _launch(
         ext=ext,
         settings=ctx.settings,
         title=entry.title,
+        audio_quality=audio_quality,
     )
     ctx.pending.pop(pid, None)
     try:
@@ -437,17 +487,20 @@ async def _launch(
     except asyncio.CancelledError:
         await _safe_edit(message, texts.CANCELLED)
         return
-    except FileTooLarge:
+    except FileTooLarge as exc:
         import uuid
 
         new_pid = uuid.uuid4().hex
         ctx.pending[new_pid] = entry
-        limit = ctx.settings.max_upload_mb
-        await message.answer(
-            texts.TOO_LARGE.format(size="this file", limit=f"{limit} MB"),
-            reply_markup=media_keyboard(new_pid, len(entry.tracks)),
+        await _safe_edit(
+            message,
+            texts.TOO_LARGE.format(
+                size=human_size(exc.size), limit=exc.limit_mb
+            ),
+            reply_markup=media_keyboard(
+                new_pid, len(entry.tracks), compact_audio=True
+            ),
         )
-        await _safe_edit(message, texts.CANCELLED)
         return
     except DownloadFailed:
         await _safe_edit(message, texts.DOWNLOAD_FAILED)
@@ -463,6 +516,7 @@ async def _launch(
 
     size = path.stat().st_size
     caption = f"{entry.title[:900]}\n{human_size(size)}"
+    await _safe_edit(message, texts.UPLOADING)
     try:
         if kind == "audio":
             await message.answer_audio(
@@ -497,14 +551,19 @@ async def _watch_progress(
     while manager.is_running(job_id):
         await asyncio.sleep(3)
         info = manager.progress.get(job_id)
-        if not info or not info.get("total_bytes"):
+        if not info:
             continue
-        done = info.get("downloaded_bytes") or 0
-        total = info["total_bytes"]
-        percent = f"{100 * done / total:.0f}%" if total else "…"
-        text = texts.PROGRESS.format(
-            percent=percent, done=human_size(done), total=human_size(total)
-        )
+        if info.get("phase") == "processing":
+            text = texts.PROCESSING
+        elif info.get("total_bytes"):
+            done = info.get("downloaded_bytes") or 0
+            total = info["total_bytes"]
+            percent = f"{100 * done / total:.0f}%" if total else "…"
+            text = texts.PROGRESS.format(
+                percent=percent, done=human_size(done), total=human_size(total)
+            )
+        else:
+            continue
         if text != last:
             last = text
             try:
@@ -515,8 +574,10 @@ async def _watch_progress(
                 pass
 
 
-async def _safe_edit(message: Message, text: str) -> None:
+async def _safe_edit(
+    message: Message, text: str, reply_markup=None
+) -> None:
     try:
-        await message.edit_text(text)
+        await message.edit_text(text, reply_markup=reply_markup)
     except TelegramBadRequest:
         pass

@@ -30,6 +30,7 @@ def _job(tmp_path, **overrides):
         "format_id": "299+140-0",
         "ext": "mp4",
         "title": "My Video: test?",
+        "audio_quality": "192",
     }
     kwargs.update(overrides)
     return new_job(settings=_settings(tmp_path), **kwargs)
@@ -103,8 +104,21 @@ def test_audio_opts_extract_mp3(tmp_path):
         pp for pp in opts["postprocessors"] if pp["key"] == "FFmpegExtractAudio"
     )
     assert extract["preferredcodec"] == "mp3"
+    assert extract["preferredquality"] == "192"
     assert "FFmpegMetadata" in keys
     assert "merge_output_format" not in opts
+
+
+def test_compact_audio_uses_64kbps(tmp_path):
+    job = _job(
+        tmp_path, kind="audio", format_id="140-0", ext="mp3", audio_quality="64"
+    )
+    opts = build_ydl_opts(job, _settings(tmp_path))
+
+    extract = next(
+        pp for pp in opts["postprocessors"] if pp["key"] == "FFmpegExtractAudio"
+    )
+    assert extract["preferredquality"] == "64"
 
 
 def test_video_opts_merge_mp4(tmp_path):
@@ -257,9 +271,11 @@ async def test_oversized_file_is_removed(tmp_path, db, fake_ydl):
     manager = DownloadManager(_settings(tmp_path, MAX_UPLOAD_MB="1"), db)
     job = _job(tmp_path)
 
-    with pytest.raises(FileTooLarge):
+    with pytest.raises(FileTooLarge) as excinfo:
         await manager.start(job)
 
+    assert excinfo.value.size == 2 * 1024 * 1024
+    assert excinfo.value.limit_mb == 1
     assert list(job.dir.iterdir()) == []
     row = await db.get_job(job.job_id)
     assert row["status"] == "error"

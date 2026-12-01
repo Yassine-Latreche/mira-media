@@ -167,3 +167,12 @@ def test_human_size():
     assert human_size(1536) == "1.5 KB"
     assert human_size(1_048_576) == "1.0 MB"
     assert human_size(1_610_612_736) == "1.5 GB"
+
+
+def test_estimate_audio_size():
+    from app.formats import estimate_audio_size
+
+    assert estimate_audio_size(6180, 192) == 148_320_000
+    assert estimate_audio_size(6180, 64) == 49_440_000
+    assert estimate_audio_size(None) is None
+    assert estimate_audio_size(0) is None

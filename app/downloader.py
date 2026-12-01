@@ -26,6 +26,11 @@ class DownloadFailed(Exception):
 class FileTooLarge(Exception):
     """The finished file exceeds the configured upload cap."""
 
+    def __init__(self, size: int, limit_mb: int) -> None:
+        self.size = size
+        self.limit_mb = limit_mb
+        super().__init__(f"{size} bytes exceeds the {limit_mb} MB limit")
+
 
 class _Aborted(Exception):
     """Internal: cancellation requested via the progress hook."""
@@ -41,6 +46,7 @@ class Job:
     ext: str  # preferred output extension: "mp3" or "mp4"
     title: str | None
     dir: Path
+    audio_quality: str = "192"
 
 
 def new_job(
@@ -52,6 +58,7 @@ def new_job(
     ext: str,
     settings: Settings,
     title: str | None = None,
+    audio_quality: str = "192",
 ) -> Job:
     job_id = uuid.uuid4().hex
     return Job(
@@ -63,6 +70,7 @@ def new_job(
         ext=ext,
         title=title,
         dir=settings.data_dir / "jobs" / job_id,
+        audio_quality=audio_quality,
     )
 
 
@@ -124,7 +132,7 @@ def build_ydl_opts(
             {
                 "key": "FFmpegExtractAudio",
                 "preferredcodec": "mp3",
-                "preferredquality": "192",
+                "preferredquality": job.audio_quality,
             },
             {"key": "FFmpegMetadata", "add_metadata": True},
             {"key": "EmbedThumbnail", "already_have_thumbnail": False},
@@ -193,6 +201,9 @@ class DownloadManager:
                 raise _Aborted(f"job {job_id} cancelled")
             self.progress[job_id] = {
                 "status": status.get("status"),
+                "phase": "processing"
+                if status.get("status") == "finished"
+                else "downloading",
                 "downloaded_bytes": status.get("downloaded_bytes"),
                 "total_bytes": status.get("total_bytes")
                 or status.get("total_bytes_estimate"),
@@ -263,9 +274,7 @@ class DownloadManager:
                 await self._db.finish_job(
                     job.job_id, status="error", error="too_large"
                 )
-                raise FileTooLarge(
-                    f"{size} bytes exceeds the {self._settings.max_upload_mb} MB limit"
-                )
+                raise FileTooLarge(size, self._settings.max_upload_mb)
             await self._db.finish_job(
                 job.job_id,
                 status="done",

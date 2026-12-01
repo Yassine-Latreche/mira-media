@@ -6,7 +6,7 @@ server-side pending entries instead of embedding metadata.
 
 from __future__ import annotations
 
-from aiogram.types import InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from app.formats import AudioTrack, VideoOption, estimate_size, human_size
@@ -39,7 +39,9 @@ def parse_callback(data: str | None) -> tuple[str, str, str] | None:
     return None
 
 
-def media_keyboard(job_id: str, track_count: int) -> InlineKeyboardMarkup:
+def media_keyboard(
+    job_id: str, track_count: int, compact_audio: bool = False
+) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.button(text="🎵 Audio", callback_data=f"m:{job_id}:a")
     builder.button(text="🎬 Video", callback_data=f"m:{job_id}:v")
@@ -47,18 +49,31 @@ def media_keyboard(job_id: str, track_count: int) -> InlineKeyboardMarkup:
         builder.adjust(1, 1)
     else:
         builder.adjust(2)
+    if compact_audio:
+        builder.row(
+            InlineKeyboardButton(
+                text="🎵 Audio (small · ~64 kbps)",
+                callback_data=f"m:{job_id}:as",
+            )
+        )
     builder.row(_cancel_button(job_id))
     return builder.as_markup()
 
 
 def resolution_keyboard(
-    job_id: str, options: list[VideoOption], duration: float | int | None
+    job_id: str,
+    options: list[VideoOption],
+    duration: float | int | None,
+    max_bytes: int | None = None,
 ) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     for option in options:
-        size = human_size(estimate_size(option, duration))
+        size = estimate_size(option, duration)
+        label = f"{option.height}p · {human_size(size)}"
+        if max_bytes and size and size > max_bytes:
+            label += " ⚠️"
         builder.button(
-            text=f"{option.height}p · {size}",
+            text=label,
             callback_data=f"r:{job_id}:{option.height}",
         )
     builder.adjust(1)

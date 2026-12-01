@@ -41,7 +41,7 @@ def _buttons(markup):
 
 def test_all_callback_data_fits_telegram_limit():
     markups = [
-        media_keyboard(JOB, track_count=2),
+        media_keyboard(JOB, track_count=2, compact_audio=True),
         resolution_keyboard(JOB, OPTIONS, duration=240),
         track_keyboard(JOB, TRACKS),
         delete_keyboard(JOB),
@@ -51,6 +51,22 @@ def test_all_callback_data_fits_telegram_limit():
         for button in _buttons(markup):
             assert button.callback_data is not None
             assert len(button.callback_data.encode("utf-8")) <= 64
+
+
+def test_compact_audio_button_appears_only_when_needed():
+    with_compact = media_keyboard(JOB, track_count=1, compact_audio=True)
+    without = media_keyboard(JOB, track_count=1, compact_audio=False)
+
+    assert any("small" in b.text for b in _buttons(with_compact))
+    assert not any("small" in b.text for b in _buttons(without))
+
+
+def test_over_cap_resolution_is_marked():
+    markup = resolution_keyboard(JOB, OPTIONS, duration=240, max_bytes=90_000_000)
+    labels = {b.text for b in _buttons(markup)}
+
+    assert any(label.startswith("1080p") and "⚠️" in label for label in labels)
+    assert any(label.startswith("720p") and "⚠️" not in label for label in labels)
 
 
 def test_labels_are_unique_within_each_keyboard():

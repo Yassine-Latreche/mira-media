@@ -144,6 +144,21 @@ def estimate_size(option: VideoOption, duration: float | int | None) -> int | No
     return None
 
 
+def estimate_audio_size(
+    duration: float | int | None, kbps: int = 192
+) -> int | None:
+    """Estimate an MP3 size from duration and bitrate."""
+    if not duration:
+        return None
+    try:
+        seconds = float(duration)
+    except (TypeError, ValueError):
+        return None
+    if seconds <= 0:
+        return None
+    return int(seconds * kbps * 1000.0 / 8.0)
+
+
 def human_size(num_bytes: float | int | None) -> str:
     if num_bytes is None:
         return "unknown size"

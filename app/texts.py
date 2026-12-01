@@ -47,11 +47,16 @@ CHOOSE_TRACK = "🎧 This has more than one soundtrack. Pick one:"
 
 DOWNLOADING = "⏳ Downloading… this can take a minute."
 
+PROCESSING = "⚙️ Processing (merging audio/video)…"
+
+UPLOADING = "📤 Uploading to Telegram…"
+
 PROGRESS = "⏳ Downloading… {percent} ({done} / {total})"
 
 TOO_LARGE = (
-    "📦 That file is {size}, over the {limit} limit.\n"
-    "Pick a lower resolution or audio instead — your request is still open below. 👇"
+    "📦 That file is {size}, over the {limit} MB limit.\n"
+    "Pick a lower resolution or Audio (small) instead — "
+    "your request is still open below. 👇"
 )
 
 UPLOAD_FAILED = "😕 The download worked but I couldn't send the file. Try again."
