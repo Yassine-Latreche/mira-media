@@ -136,6 +136,8 @@ def build_ydl_opts(
     extractor_args = extractor_args_for(settings)
     if extractor_args:
         opts["extractor_args"] = extractor_args
+    if settings.ytdlp_proxy:
+        opts["proxy"] = settings.ytdlp_proxy
     return opts
 
 
@@ -218,6 +220,8 @@ class DownloadManager:
         extractor_args = extractor_args_for(self._settings)
         if extractor_args:
             opts["extractor_args"] = extractor_args
+        if self._settings.ytdlp_proxy:
+            opts["proxy"] = self._settings.ytdlp_proxy
         try:
             with yt_dlp.YoutubeDL(opts) as ydl:
                 return ydl.extract_info(url, download=False) or {}

@@ -12,6 +12,7 @@ services:
     environment:
       TELEGRAM_API_BASE_URL: http://telegram-bot-api:8081
       POT_BASE_URL: ${POT_BASE_URL:-http://pot-provider:4416}
+      YTDLP_PROXY: ${YTDLP_PROXY:-socks5h://warp:1081}
     volumes:
       - mira-data:/data
       # Optional YouTube cookies (burner account export):
@@ -19,6 +20,7 @@ services:
     depends_on:
       - telegram-bot-api
       - pot-provider
+      - warp
 
   # PO token provider: mints YouTube proof-of-origin tokens so yt-dlp works
   # from flagged server IPs without login cookies. Internal only, no ports.
@@ -26,6 +28,14 @@ services:
     build: ./pot
     restart: unless-stopped
     init: true
+
+  # Cloudflare WARP: clean egress IP for YouTube (SOCKS5, internal only).
+  warp:
+    build: ./warp
+    restart: unless-stopped
+    init: true
+    volumes:
+      - warp-data:/var/lib/wgcf
 
   telegram-bot-api:
     image: aiogram/telegram-bot-api:latest
@@ -41,3 +51,4 @@ services:
 volumes:
   mira-data:
   mira-api-data:
+  warp-data:

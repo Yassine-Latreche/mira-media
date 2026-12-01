@@ -160,6 +160,17 @@ def test_pot_base_url_is_merged_with_player_args(tmp_path):
     }
 
 
+def test_proxy_is_passed_to_ytdlp(tmp_path):
+    settings = _settings(tmp_path, YTDLP_PROXY="socks5h://warp:1081")
+
+    assert build_ydl_opts(_job(tmp_path), settings)["proxy"] == (
+        "socks5h://warp:1081"
+    )
+
+    settings2 = _settings(tmp_path)
+    assert "proxy" not in build_ydl_opts(_job(tmp_path), settings2)
+
+
 def test_common_opts(tmp_path):
     opts = build_ydl_opts(_job(tmp_path), _settings(tmp_path))
 

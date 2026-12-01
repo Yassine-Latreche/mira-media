@@ -42,6 +42,26 @@ async def _cleanup_loop(ctx: Context) -> None:
             log.exception("retention cleanup failed")
 
 
+async def _selftest(ctx: Context) -> None:
+    """Probe one URL after startup so deployment egress can be verified in logs."""
+    url = ctx.settings.selftest_url
+    assert url
+    await asyncio.sleep(5)
+    try:
+        info = await ctx.manager.probe(url)
+        log.info(
+            "selftest OK: %s (proxy=%s)",
+            info.get("title"),
+            ctx.settings.ytdlp_proxy or "direct",
+        )
+    except Exception as exc:  # noqa: BLE001 - diagnostics must not crash startup
+        log.warning(
+            "selftest FAILED (proxy=%s): %s",
+            ctx.settings.ytdlp_proxy or "direct",
+            exc,
+        )
+
+
 async def main() -> None:
     logging.basicConfig(
         level=logging.INFO,
@@ -69,6 +89,8 @@ async def main() -> None:
 
     dispatcher = Dispatcher()
     dispatcher.include_router(build_router(ctx))
+    if settings.selftest_url:
+        asyncio.create_task(_selftest(ctx))
     cleanup_task = asyncio.create_task(_cleanup_loop(ctx))
     try:
         await dispatcher.start_polling(bot)

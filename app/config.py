@@ -82,6 +82,8 @@ class Settings:
     pot_base_url: str | None
     telegram_api_base_url: str | None
     extractor_args: str | None
+    ytdlp_proxy: str | None
+    selftest_url: str | None
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -112,6 +114,8 @@ class Settings:
             telegram_api_base_url=api_base,
             extractor_args=env.get("YTDLP_EXTRACTOR_ARGS", "").strip() or None,
             pot_base_url=env.get("POT_BASE_URL", "").strip().rstrip("/") or None,
+            ytdlp_proxy=env.get("YTDLP_PROXY", "").strip() or None,
+            selftest_url=env.get("SELFTEST_URL", "").strip() or None,
         )
 
     def is_admin(self, user_id: int) -> bool:

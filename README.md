@@ -54,6 +54,9 @@ See `.env.example` for every variable. The important ones:
 - `POT_BASE_URL` — PO token provider sidecar (set automatically in compose).
   Lets yt-dlp mint YouTube proof-of-origin tokens itself so downloads work
   from flagged server IPs without login cookies.
+- `YTDLP_PROXY` — egress proxy for YouTube traffic. Compose defaults to the
+  WARP sidecar (`socks5h://warp:1081`), which gives YouTube a clean Cloudflare
+  IP. Set empty to go direct, or point at your own proxy.
 - `COOKIES_FILE` — path to a `cookies.txt` (Netscape format) exported from a
   burner account. YouTube often demands this from server IPs; without it
   expect "I couldn't read that link" errors. On Coolify, set
